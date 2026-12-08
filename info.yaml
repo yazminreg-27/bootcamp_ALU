@@ -1,8 +1,8 @@
 project:
-  title: "ALU 4 bits + Divisor 2 bits (Tiny Tapeout)"
-  author: "Yazmin Regueira"
+  title: "ALU 4-bit + 2-bit Divider"
+  author: "yazminreg-27"
   discord: ""
-  description: "ALU de 4 bits con suma, resta, multiplicación, división de 2 bits y operaciones lógicas (AND, OR, NAND, NOR)."
+  description: "4-bit ALU with addition, subtraction, multiplication, 2-bit division, and logic operations (AND, OR, NAND, NOR)."
   language: "Verilog"
   clock_hz: 0
 
