@@ -1,40 +1,57 @@
-# SPDX-FileCopyrightText: © 2024 Tiny Tapeout
-# SPDX-License-Identifier: Apache-2.0
-
 import cocotb
-from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles
+from cocotb.triggers import Timer
+
+
+def pack_ab(a: int, b: int) -> int:
+    return ((b & 0xF) << 4) | (a & 0xF)
+
+
+def pack_ctrl(m: int, s: int) -> int:
+    return ((m & 0x1) << 2) | (s & 0x3)
 
 
 @cocotb.test()
 async def test_project(dut):
-    dut._log.info("Start")
+    dut._log.info("Probando tt_um_alu_top")
 
-    # Set the clock period to 10 us (100 KHz)
-    clock = Clock(dut.clk, 10, unit="us")
-    cocotb.start_soon(clock.start())
-
-    # Reset
-    dut._log.info("Reset")
     dut.ena.value = 1
+    dut.clk.value = 0
+    dut.rst_n.value = 1
     dut.ui_in.value = 0
     dut.uio_in.value = 0
-    dut.rst_n.value = 0
-    await ClockCycles(dut.clk, 10)
-    dut.rst_n.value = 1
+    await Timer(10, units="ns")
 
-    dut._log.info("Test project behavior")
+    # Suma: 5 + 3 = 8
+    dut.ui_in.value = pack_ab(5, 3)
+    dut.uio_in.value = pack_ctrl(m=0, s=0)
+    await Timer(10, units="ns")
+    assert int(dut.uo_out.value) == 8
 
-    # Set the input values you want to test
-    dut.ui_in.value = 20
-    dut.uio_in.value = 30
+    # Resta: 9 - 4 = 5
+    dut.ui_in.value = pack_ab(9, 4)
+    dut.uio_in.value = pack_ctrl(m=0, s=1)
+    await Timer(10, units="ns")
+    assert int(dut.uo_out.value) == 5
 
-    # Wait for one clock cycle to see the output values
-    await ClockCycles(dut.clk, 1)
+    # Multiplicacion: 6 * 7 = 42
+    dut.ui_in.value = pack_ab(6, 7)
+    dut.uio_in.value = pack_ctrl(m=0, s=2)
+    await Timer(10, units="ns")
+    assert int(dut.uo_out.value) == 42
 
-    # The following assersion is just an example of how to check the output values.
-    # Change it to match the actual expected output of your module:
-    assert dut.uo_out.value == 50
+    # Division de 2 bits: A[1:0]=3, B[1:0]=2 -> q=1, r=1 -> 0x41
+    dut.ui_in.value = pack_ab(7, 6)
+    dut.uio_in.value = pack_ctrl(m=0, s=3)
+    await Timer(10, units="ns")
+    assert int(dut.uo_out.value) == 0x41
 
-    # Keep testing the module by changing the input values, waiting for
-    # one or more clock cycles, and asserting the expected output values.
+    # AND: 0b1100 & 0b1010 = 0b1000
+    dut.ui_in.value = pack_ab(0b1100, 0b1010)
+    dut.uio_in.value = pack_ctrl(m=1, s=0)
+    await Timer(10, units="ns")
+    assert int(dut.uo_out.value) == 0b1000
+
+    # OR: 0b1100 | 0b1010 = 0b1110
+    dut.uio_in.value = pack_ctrl(m=1, s=1)
+    await Timer(10, units="ns")
+    assert int(dut.uo_out.value) == 0b1110
