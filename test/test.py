@@ -1,113 +1,122 @@
+
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles
 
 
-def pack_inputs(a: int, b: int, m: int, s: int) -> tuple[int, int]:
-    """Empaqueta A[3:0], B[3:0] en ui_in y M[2], S[1:0] en uio_in."""
-    ui_val = ((b & 0xF) << 4) | (a & 0xF)
-    uio_val = ((m & 0x1) << 2) | (s & 0x3)
-    return ui_val, uio_val
+def build_bus_values(op_a: int, op_b: int, mode: int, sel: int) -> tuple[int, int]:
+    """Combina A[3:0] y B[3:0] para ui_in, y M[2] con S[1:0] para uio_in."""
+    ui_bus = ((op_b & 0x0F) << 4) | (op_a & 0x0F)
+    uio_bus = ((mode & 0x01) << 2) | (sel & 0x03)
+    return ui_bus, uio_bus
 
 
-async def reset_dut(dut):
-    """Inicializa senales y aplica reset activo en bajo."""
+async def apply_reset(dut):
+    """Deja las entradas en cero y libera rst_n tras varios ciclos de reloj."""
     dut.ena.value = 1
     dut.ui_in.value = 0
     dut.uio_in.value = 0
     dut.rst_n.value = 0
-    await ClockCycles(dut.clk, 2)
+    await ClockCycles(dut.clk, 10)
     dut.rst_n.value = 1
     await ClockCycles(dut.clk, 1)
 
 
+async def drive_and_step(dut, op_a: int, op_b: int, mode: int, sel: int):
+    """Aplica un vector de prueba y espera un ciclo de reloj."""
+    ui_bus, uio_bus = build_bus_values(op_a, op_b, mode, sel)
+    dut.ui_in.value = ui_bus
+    dut.uio_in.value = uio_bus
+    await ClockCycles(dut.clk, 1)
+
+
 @cocotb.test()
-async def test_alu_operations(dut):
-    clock = Clock(dut.clk, 10, unit="ns")
-    cocotb.start_soon(clock.start())
-    await reset_dut(dut)
+async def test_project(dut):
+    dut._log.info("Iniciando pruebas de tt_um_alu_top")
 
-    # 1. Suma de 4 bits: M=0, S=0 -> uo_out = A + B (4 bits), uio_out[3] = cout
-    for a, b in [(3, 4), (10, 5), (15, 1), (15, 15)]:
-        ui_val, uio_val = pack_inputs(a, b, m=0, s=0)
-        dut.ui_in.value = ui_val
-        dut.uio_in.value = uio_val
-        await ClockCycles(dut.clk, 1)
+    clk_gen = Clock(dut.clk, 10, unit="us")
+    cocotb.start_soon(clk_gen.start())
+    await apply_reset(dut)
 
-        total = a + b
-        exp_y = total & 0xF
-        exp_cout = 1 if total > 0xF else 0
-        got_y = int(dut.uo_out.value)
-        got_uio = int(dut.uio_out.value)
-        got_cout = (got_uio >> 3) & 0x1
-
-        assert got_y == exp_y, f"Suma A={a}, B={b}: esperado Y={exp_y}, obtenido={got_y}"
-        assert got_cout == exp_cout, f"Suma A={a}, B={b}: esperado COUT={exp_cout}, obtenido={got_cout}"
-
-    # 2. Resta de 4 bits: M=0, S=1 -> uo_out = A - B (4 bits), uio_out[4] = bout
-    for a, b in [(9, 4), (5, 5), (2, 5), (0, 1)]:
-        ui_val, uio_val = pack_inputs(a, b, m=0, s=1)
-        dut.ui_in.value = ui_val
-        dut.uio_in.value = uio_val
-        await ClockCycles(dut.clk, 1)
-
-        exp_bout = 1 if a < b else 0
-        exp_y = (a - b) & 0xF
-        got_y = int(dut.uo_out.value)
-        got_uio = int(dut.uio_out.value)
-        got_bout = (got_uio >> 4) & 0x1
-
-        assert got_y == exp_y, f"Resta A={a}, B={b}: esperado Y={exp_y}, obtenido={got_y}"
-        assert got_bout == exp_bout, f"Resta A={a}, B={b}: esperado BOUT={exp_bout}, obtenido={got_bout}"
-
-    # 3. Multiplicacion 4x4 bits: M=0, S=2 -> uo_out[7:0] = A * B
-    for a, b in [(0, 7), (3, 5), (7, 3), (15, 15)]:
-        ui_val, uio_val = pack_inputs(a, b, m=0, s=2)
-        dut.ui_in.value = ui_val
-        dut.uio_in.value = uio_val
-        await ClockCycles(dut.clk, 1)
-
-        exp_y = (a * b) & 0xFF
-        got_y = int(dut.uo_out.value)
-        assert got_y == exp_y, f"Mult A={a}, B={b}: esperado Y={exp_y}, obtenido={got_y}"
-
-    # 4. Division 2 bits (A[1:0] / B[1:0]): M=0, S=3 -> uo_out[1:0]=q, uo_out[5:4]=r, uio_out[5]=err
-    for a2, b2 in [(3, 2), (2, 1), (3, 0), (0, 0)]:
-        ui_val, uio_val = pack_inputs(a2, b2, m=0, s=3)
-        dut.ui_in.value = ui_val
-        dut.uio_in.value = uio_val
-        await ClockCycles(dut.clk, 1)
-
-        got_y = int(dut.uo_out.value)
-        got_uio = int(dut.uio_out.value)
-        got_err = (got_uio >> 5) & 0x1
-        exp_err = 1 if b2 == 0 else 0
-        assert got_err == exp_err, f"Div A={a2}, B={b2}: esperado ERR={exp_err}, obtenido={got_err}"
-
-        if b2 != 0:
-            exp_q = a2 // b2
-            exp_r = a2 % b2
-            got_q = got_y & 0x3
-            got_r = (got_y >> 4) & 0x3
-            assert got_q == exp_q, f"Div A={a2}, B={b2}: esperado q={exp_q}, obtenido={got_q}"
-            assert got_r == exp_r, f"Div A={a2}, B={b2}: esperado r={exp_r}, obtenido={got_r}"
-
-    # 5. Operaciones logicas de 4 bits: M=1 -> S=0 AND, S=1 OR, S=2 NAND, S=3 NOR
-    a_log, b_log = 0b1100, 0b1010
-    logic_cases = [
-        (0, a_log & b_log),
-        (1, a_log | b_log),
-        (2, (~(a_log & b_log)) & 0xF),
-        (3, (~(a_log | b_log)) & 0xF),
+    # Caso directo con A = 3 (0011) y B = 5 (0101) -> ui_in = 0x53
+    a_fix, b_fix = 3, 5
+    direct_checks = [
+        (0, 0, 8, None),                     # Suma: 3 + 5 = 8
+        (0, 1, 14, 1),                       # Resta: 3 - 5 = 14 (4 bits), BOUT = 1
+        (0, 2, 15, None),                    # Multiplicacion: 3 * 5 = 15
+        (0, 3, 3, None),                     # Division 2-bit: 3 / 1 -> cociente 3
+        (1, 0, a_fix & b_fix, None),         # AND: 1
+        (1, 1, a_fix | b_fix, None),         # OR: 7
+        (1, 2, (~(a_fix & b_fix)) & 0x0F, None),  # NAND: 14
+        (1, 3, (~(a_fix | b_fix)) & 0x0F, None),  # NOR: 8
     ]
-    for s_sel, exp_y in logic_cases:
-        ui_val, uio_val = pack_inputs(a_log, b_log, m=1, s=s_sel)
-        dut.ui_in.value = ui_val
-        dut.uio_in.value = uio_val
-        await ClockCycles(dut.clk, 1)
 
-        got_y = int(dut.uo_out.value)
-        assert got_y == exp_y, f"Logica M=1, S={s_sel}: esperado Y={exp_y:#x}, obtenido={got_y:#x}"
+    for mode_val, sel_val, expected_low, expected_bout in direct_checks:
+        await drive_and_step(dut, a_fix, b_fix, mode_val, sel_val)
+        out_val = int(dut.uo_out.value)
+        uio_val = int(dut.uio_out.value)
 
-    # Verifica habilitacion de pines bidireccionales de salida (bits [5:3] en 1)
+        if mode_val == 0 and sel_val == 3:
+            assert (out_val & 0x03) == expected_low, (
+                f"Cociente incorrecto en modo={mode_val}, sel={sel_val}: {out_val:#x}"
+            )
+        elif mode_val == 0 and sel_val in (0, 2):
+            assert out_val == expected_low, (
+                f"Salida incorrecta en modo={mode_val}, sel={sel_val}: {out_val}"
+            )
+        else:
+            assert (out_val & 0x0F) == expected_low, (
+                f"Salida de 4 bits incorrecta en modo={mode_val}, sel={sel_val}: {out_val:#x}"
+            )
+
+        if expected_bout is not None:
+            bout_bit = (uio_val >> 4) & 0x01
+            assert bout_bit == expected_bout, (
+                f"BOUT incorrecto: esperado {expected_bout}, obtenido {bout_bit}"
+            )
+
+    # Barrido adicional de sumas y acarreo (COUT en uio_out[3])
+    for op_a, op_b in [(0, 0), (7, 8), (15, 1), (15, 15)]:
+        await drive_and_step(dut, op_a, op_b, mode=0, sel=0)
+        raw_sum = op_a + op_b
+        assert int(dut.uo_out.value) == (raw_sum & 0x0F)
+        assert ((int(dut.uio_out.value) >> 3) & 0x01) == (1 if raw_sum > 0x0F else 0)
+
+    # Barrido adicional de restas y prestamo (BOUT en uio_out[4])
+    for op_a, op_b in [(12, 5), (6, 6), (1, 4), (0, 15)]:
+        await drive_and_step(dut, op_a, op_b, mode=0, sel=1)
+        assert (int(dut.uo_out.value) & 0x0F) == ((op_a - op_b) & 0x0F)
+        assert ((int(dut.uio_out.value) >> 4) & 0x01) == (1 if op_a < op_b else 0)
+
+    # Barrido adicional de multiplicacion 4x4 en 8 bits
+    for op_a, op_b in [(0, 9), (4, 4), (12, 3), (15, 15)]:
+        await drive_and_step(dut, op_a, op_b, mode=0, sel=2)
+        assert int(dut.uo_out.value) == ((op_a * op_b) & 0xFF)
+
+    # Casos de division de 2 bits incluyendo divisor en cero (ERR en uio_out[5])
+    for op_a, op_b in [(3, 2), (2, 1), (1, 0), (0, 0)]:
+        await drive_and_step(dut, op_a & 0x03, op_b & 0x03, mode=0, sel=3)
+        out_val = int(dut.uo_out.value)
+        err_bit = (int(dut.uio_out.value) >> 5) & 0x01
+        if (op_b & 0x03) == 0:
+            assert err_bit == 1
+        else:
+            assert err_bit == 0
+            assert (out_val & 0x03) == ((op_a & 0x03) // (op_b & 0x03))
+            assert ((out_val >> 4) & 0x03) == ((op_a & 0x03) % (op_b & 0x03))
+
+    # Barrido logico con distintos vectores de entrada
+    for op_a, op_b in [(0b1100, 0b1010), (0b0101, 0b0011)]:
+        logic_table = [
+            (0, op_a & op_b),
+            (1, op_a | op_b),
+            (2, (~(op_a & op_b)) & 0x0F),
+            (3, (~(op_a | op_b)) & 0x0F),
+        ]
+        for sel_val, exp_res in logic_table:
+            await drive_and_step(dut, op_a, op_b, mode=1, sel=sel_val)
+            assert (int(dut.uo_out.value) & 0x0F) == exp_res
+
+    # Verificacion de habilitacion de pines de salida en uio_oe[5:3]
     assert (int(dut.uio_oe.value) & 0b0011_1000) == 0b0011_1000
+    dut._log.info("Pruebas de tt_um_alu_top completadas")
