@@ -30,3 +30,4 @@ This project implements a 4-bit arithmetic and logic unit (`tt_um_alu_top`) with
 ## External hardware
 
 No external hardware is required beyond standard Tiny Tapeout inputs and outputs.
+
