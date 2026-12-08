@@ -40,6 +40,5 @@ project:
     uio[3]: "COUT"
     uio[4]: "BOUT"
     uio[5]: "ERR"
-    uio[6]: ""
-    uio[7]: ""
-
+    uio[6]: "NC"
+    uio[7]: "NC"
