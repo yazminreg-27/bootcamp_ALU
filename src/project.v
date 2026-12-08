@@ -267,6 +267,6 @@ module tt_um_alu_top (
     assign uio_oe  = 8'b1111_1000;
     assign uio_out = {2'b00, err_div, bout_sub, cout_sum, 3'b000};
 
-    wire _unused = &{ena, clk, rst_n, uio_in[7:3], res_div_r, 1'b0};
+    wire _unused = &{ena, clk, rst_n, uio_in[7:3], 1'b0};
 
 endmodule
