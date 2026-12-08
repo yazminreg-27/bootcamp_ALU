@@ -24,7 +24,6 @@ project:
     ui[5]: "B[1]"
     ui[6]: "B[2]"
     ui[7]: "B[3]"
-
     uo[0]: "Y[0]"
     uo[1]: "Y[1]"
     uo[2]: "Y[2]"
@@ -33,12 +32,11 @@ project:
     uo[5]: "Y[5]"
     uo[6]: "Y[6]"
     uo[7]: "Y[7]"
-
     uio[0]: "S[0]"
     uio[1]: "S[1]"
     uio[2]: "M"
     uio[3]: "COUT"
     uio[4]: "BOUT"
     uio[5]: "ERR"
-    uio[6]: "unused"
-    uio[7]: "unused"
+    uio[6]: ""
+    uio[7]: ""
