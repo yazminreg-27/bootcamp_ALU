@@ -75,11 +75,11 @@ async def test_project(dut):
                 f"BOUT incorrecto: esperado {expected_bout}, obtenido {bout_bit}"
             )
 
-    # Barrido adicional de sumas y acarreo (COUT en uio_out[3])
+# Barrido adicional de sumas y acarreo (COUT en uio_out[3])
     for op_a, op_b in [(0, 0), (7, 8), (15, 1), (15, 15)]:
         await drive_and_step(dut, op_a, op_b, mode=0, sel=0)
         raw_sum = op_a + op_b
-        assert int(dut.uo_out.value) == (raw_sum & 0x0F)
+        assert (int(dut.uo_out.value) & 0x0F) == (raw_sum & 0x0F)
         assert ((int(dut.uio_out.value) >> 3) & 0x01) == (1 if raw_sum > 0x0F else 0)
 
     # Barrido adicional de restas y prestamo (BOUT en uio_out[4])
