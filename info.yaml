@@ -1,55 +1,42 @@
-# Tiny Tapeout project information
 project:
-  title:        "ALU 4 bits"
-  author:       "Yazmin"
-  discord:      ""
-  description:  "ALU de 4 bits con suma, resta, multiplicacion, division y operaciones logicas"
-  language:     "Verilog"
-  clock_hz:     0
+  title: "ALU 4 bits + Divisor 2 bits (Tiny Tapeout)"
+  author: "Yazmin Regueira"
+  discord: ""
+  description: "ALU de 4 bits con suma, resta, multiplicación, división de 2 bits y operaciones lógicas (AND, OR, NAND, NOR)."
+  language: "Verilog"
+  clock_hz: 0
 
-  # How many tiles your design occupies? A single tile is about 340x160 uM.
-  tiles: "1x1"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 3x4 or 4x4
+  tiles: "1x1"
 
   top_module: "tt_um_alu_top"
 
-  # List your project's source files here.
-  # Source files must be in ./src and you must list each source file separately, one per line.
-  # Don't forget to also update `PROJECT_SOURCES` in test/Makefile.
   source_files:
     - "project.v"
 
-# The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
-# This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
-pinout:
-  # Inputs
-  ui[0]: "A0"
-  ui[1]: "A1"
-  ui[2]: "A2"
-  ui[3]: "A3"
-  ui[4]: "B0"
-  ui[5]: "B1"
-  ui[6]: "B2"
-  ui[7]: "B3"
+  pinout:
+    ui[0]: "A[0]"
+    ui[1]: "A[1]"
+    ui[2]: "A[2]"
+    ui[3]: "A[3]"
+    ui[4]: "B[0]"
+    ui[5]: "B[1]"
+    ui[6]: "B[2]"
+    ui[7]: "B[3]"
 
-  # Outputs
-  uo[0]: "Y0"
-  uo[1]: "Y1"
-  uo[2]: "Y2"
-  uo[3]: "Y3"
-  uo[4]: "Y4"
-  uo[5]: "Y5"
-  uo[6]: "Y6"
-  uo[7]: "Y7"
+    uo[0]: "Y[0]"
+    uo[1]: "Y[1]"
+    uo[2]: "Y[2]"
+    uo[3]: "Y[3]"
+    uo[4]: "Y[4]"
+    uo[5]: "Y[5]"
+    uo[6]: "Y[6]"
+    uo[7]: "Y[7]"
 
-  # Bidirectional pins
-  uio[0]: "S0"
-  uio[1]: "S1"
-  uio[2]: "M"
-  uio[3]: "COUT"
-  uio[4]: "BOUT"
-  uio[5]: "ERR"
-  uio[6]: ""
-  uio[7]: ""
-
-# Do not change!
-yaml_version: 6
+    uio[0]: "S[0]"
+    uio[1]: "S[1]"
+    uio[2]: "M"
+    uio[3]: "COUT"
+    uio[4]: "BOUT"
+    uio[5]: "ERR"
+    uio[6]: ""
+    uio[7]: ""
